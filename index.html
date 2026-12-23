@@ -1,0 +1,1357 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14344f">
+  <meta name="apple-mobile-web-app-title" content="電車カウント">
+  <title>電車カウントダウン</title>
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <script>
+    // ファイルを直接開いたとき（file://）は、ブラウザが manifest の読み込みを断ってエラーを出すので外す
+    if (location.protocol === "file:") document.querySelector('link[rel="manifest"]').remove();
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    html {
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+    body {
+      font-family: "Yu Gothic UI", "Hiragino Sans", "Meiryo", sans-serif;
+      background: #eef2f6;
+      color: #1b2733;
+      margin: 0;
+      line-height: 1.6;
+      overflow-wrap: anywhere;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: #14344f;
+      color: #fff;
+      padding: 8px 12px;
+      /* 画面の切り欠きや丸い角に重ならないようにする */
+      padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 8px calc(12px + env(safe-area-inset-left));
+      text-align: center;
+    }
+    h1 {
+      font-size: 0.95rem;
+      margin: 0;
+      font-weight: normal;
+    }
+    #clock {
+      font-size: 1.5rem;
+      font-weight: bold;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.3;
+    }
+    #day-status {
+      font-size: 0.95rem;
+    }
+    main {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 10px;
+      padding: 10px max(10px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    }
+    section,
+    details.box,
+    .segment {
+      background: #fff;
+      border: 1px solid #cbd6e0;
+      border-radius: 10px;
+      padding: 12px;
+      margin: 0 0 12px;
+    }
+    h2 {
+      font-size: 1.15rem;
+      margin: 0 0 8px;
+    }
+    h3 {
+      font-size: 1.1rem;
+      margin: 0;
+    }
+    p {
+      margin: 4px 0;
+    }
+    button,
+    select,
+    input,
+    textarea,
+    summary {
+      font: inherit;
+      color: inherit;
+    }
+    button,
+    select,
+    input {
+      min-height: 44px;
+    }
+    button {
+      padding: 6px 12px;
+      border: 1px solid #6b8299;
+      border-radius: 8px;
+      background: #f4f8fb;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    button.primary,
+    button[aria-pressed="true"] {
+      background: #14507d;
+      border-color: #14507d;
+      color: #fff;
+    }
+    button.danger {
+      color: #a11d1d;
+      border-color: #c78b8b;
+    }
+    :focus-visible {
+      outline: 3px solid #e08a00;
+      outline-offset: 2px;
+    }
+    summary {
+      min-height: 44px;
+      padding: 8px 0;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    select,
+    input,
+    textarea {
+      width: 100%;
+      font-size: 16px;
+      padding: 8px;
+      border: 1px solid #6b8299;
+      border-radius: 8px;
+      background: #fff;
+    }
+    label {
+      display: block;
+      margin: 10px 0 2px;
+      font-weight: bold;
+    }
+    .buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .sub {
+      color: #4c5d6e;
+      font-size: 0.92rem;
+    }
+    .countdown {
+      font-size: 2rem;
+      font-weight: bold;
+      line-height: 1.3;
+      color: #0d4a78;
+      font-variant-numeric: tabular-nums;
+    }
+    .tag {
+      display: inline-block;
+      padding: 0 8px;
+      border-radius: 6px;
+      background: #ffe3b3;
+      color: #5c3a00;
+      font-size: 0.9rem;
+    }
+    ul,
+    ol {
+      margin: 4px 0;
+      padding-left: 1.4em;
+    }
+    .walk {
+      color: #4c5d6e;
+    }
+    .notice {
+      background: #fff6df;
+      border-color: #dcb65c;
+    }
+    .alert {
+      background: #fdeaea;
+      border: 2px solid #c44;
+      border-radius: 10px;
+      padding: 12px;
+      margin: 0 0 12px;
+    }
+    .error {
+      color: #a11d1d;
+      font-weight: bold;
+    }
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+    }
+    .check input {
+      flex: none;
+      width: 26px;
+      min-height: 26px;
+    }
+    .plan {
+      border-top: 1px solid #cbd6e0;
+      padding-top: 8px;
+      margin-top: 8px;
+    }
+    .hours {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .hours th,
+    .hours td {
+      border: 1px solid #cbd6e0;
+      padding: 4px 6px;
+      text-align: left;
+      vertical-align: top;
+    }
+    .hours th {
+      white-space: nowrap;
+    }
+    .minute {
+      display: inline-block;
+      margin-right: 10px;
+    }
+    dialog {
+      width: min(600px, calc(100vw - 16px - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right))));
+      max-height: calc(100vh - 16px);
+      max-height: calc(100dvh - 16px - 2 * max(env(safe-area-inset-top), env(safe-area-inset-bottom)));
+      overflow: auto;
+      border: 1px solid #6b8299;
+      border-radius: 10px;
+      padding: 14px;
+      color: inherit;
+    }
+    dialog::backdrop {
+      background: rgba(10, 25, 40, 0.6);
+    }
+    #toast {
+      position: fixed;
+      left: 8px;
+      right: 8px;
+      bottom: calc(8px + env(safe-area-inset-bottom));
+      z-index: 2;
+      text-align: center;
+      pointer-events: none;
+    }
+    #toast span {
+      display: inline-block;
+      background: #1b2733;
+      color: #fff;
+      border-radius: 8px;
+      padding: 8px 14px;
+    }
+    /* スマホを横向きにしたとき、固定の見出しが画面をふさがないように低くする */
+    @media (max-height: 480px) and (orientation: landscape) {
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: center;
+        column-gap: 14px;
+        padding-top: calc(3px + env(safe-area-inset-top));
+        padding-bottom: 3px;
+      }
+      h1 {
+        display: none;
+      }
+      #clock {
+        font-size: 1.2rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>電車カウントダウン（日本時間）</h1>
+    <div id="clock">--:--:--</div>
+    <div id="day-status"></div>
+  </header>
+
+  <main>
+    <div id="storage-alert" class="alert" role="alert" hidden></div>
+
+    <section id="welcome" aria-labelledby="welcome-heading" hidden>
+      <h2 id="welcome-heading">はじめに</h2>
+      <p>まだ何も登録されていません。どちらかの方法で始めてください。</p>
+      <div class="buttons">
+        <button type="button" class="primary" id="welcome-add">ルート・区間を追加</button>
+        <button type="button" id="welcome-import">ファイルから読み込む</button>
+      </div>
+      <p class="sub">パソコンなどで書き出したファイルがあれば、「ファイルから読み込む」でそのまま使えます。</p>
+      <p class="sub">iPhone では、登録する前に、下の「スマホで使うとき」を読んでください。</p>
+    </section>
+
+    <section class="notice" aria-label="ご注意">
+      <p><strong>遅れ・運休は反映しません。</strong>登録した時刻表どおりの時刻を表示します。</p>
+      <p><strong>ダイヤ改正時は、時刻表を貼り直してください。</strong></p>
+    </section>
+
+    <section aria-labelledby="day-heading">
+      <h2 id="day-heading">使うダイヤ</h2>
+      <div class="buttons" role="group" aria-labelledby="day-heading">
+        <button type="button" data-day="auto">自動</button>
+        <button type="button" data-day="weekday">平日</button>
+        <button type="button" data-day="holiday">土休日</button>
+      </div>
+      <p class="sub" id="day-help"></p>
+      <p class="error" id="day-range" hidden></p>
+    </section>
+
+    <section aria-labelledby="route-heading">
+      <h2 id="route-heading">ルート</h2>
+      <label for="route-select">表示するルート</label>
+      <select id="route-select"></select>
+      <details id="route-manage">
+        <summary>ルートの追加・名前変更・並べ替え・削除</summary>
+        <div id="route-list"></div>
+        <div class="buttons"><button type="button" id="route-add" data-focus="route-add">ルートを追加</button></div>
+      </details>
+    </section>
+
+    <section aria-labelledby="plan-heading">
+      <h2 id="plan-heading" tabindex="-1">乗り継ぎ案内（目安）</h2>
+      <div id="problems"></div>
+      <div id="plans"></div>
+      <p class="sub">到着時刻は、登録した乗車時間を足した<strong>目安</strong>です。普通・急行などの種別で所要時間が変わります。</p>
+    </section>
+
+    <h2>区間ごとの次の電車</h2>
+    <div id="segments"></div>
+    <div class="buttons"><button type="button" id="segment-add" data-focus="segment-add">区間を追加</button></div>
+
+    <details class="box" id="phone-help" style="margin-top: 16px">
+      <summary>スマホで使うとき</summary>
+      <ul>
+        <li><strong>iPhone</strong>: 先に Safari の共有ボタンから「ホーム画面に追加」を選び、<strong>ホーム画面のアイコンから開いて</strong>、ファイルを読み込んでください。Safari とホーム画面のアプリでは、登録内容の保存場所が別です。</li>
+        <li>Safari で開いて使うと、しばらく使わなかったときに登録内容が消えることがあります。</li>
+        <li><strong>Android</strong>: Chrome のメニューの「ホーム画面に追加」で追加できます。</li>
+        <li><strong>登録内容の移し方</strong>: 元の端末の「ファイルに書き出す」で作ったファイルを、自分あてのメールなどでスマホに送り、「ファイルから読み込む」で選びます。</li>
+        <li>書き出したファイルは、控えとして残しておいてください。</li>
+        <li>電波のある所で一度開いておくと、圏外でも開けます。新しい版は、電波のある所で開き直すと入ります。</li>
+        <li>登録内容は、この端末の中にだけ保存します。どこにも送信しません。</li>
+      </ul>
+    </details>
+
+    <details class="box" id="data-box">
+      <summary>データの書き出し・読み込み（スマホへの移行・控え）</summary>
+      <p class="sub">書き出したファイルを別の端末のこのアプリで読み込むと、ルートと時刻表をそのまま使えます。</p>
+      <div class="buttons">
+        <button type="button" id="export">ファイルに書き出す</button>
+        <button type="button" id="import">ファイルから読み込む</button>
+      </div>
+      <!-- accept は付けない。スマホでは .json の種類が正しく伝わらず、選べなくなることがあるため（中身は読み込むときに確かめる） -->
+      <input type="file" id="import-file" aria-label="読み込むファイル" hidden>
+      <p class="error" id="import-error" role="alert"></p>
+    </details>
+  </main>
+
+  <dialog id="route-dialog" aria-labelledby="route-dialog-title">
+    <form id="route-form" novalidate>
+      <h2 id="route-dialog-title"></h2>
+      <label for="route-name">ルートの名前（例: 帰り道）</label>
+      <input id="route-name" autocomplete="off">
+      <p class="error" id="route-error" role="alert"></p>
+      <div class="buttons">
+        <button type="submit" class="primary">保存</button>
+        <button type="button" data-close>やめる</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="segment-dialog" aria-labelledby="segment-dialog-title">
+    <form id="segment-form" novalidate>
+      <h2 id="segment-dialog-title"></h2>
+      <label for="seg-from">乗る駅</label>
+      <input id="seg-from" autocomplete="off">
+      <label for="seg-to">降りる駅</label>
+      <input id="seg-to" autocomplete="off">
+      <label for="seg-line">路線（なくてもよい）</label>
+      <input id="seg-line" autocomplete="off">
+      <label for="seg-direction">方面（なくてもよい）</label>
+      <input id="seg-direction" autocomplete="off">
+      <label for="seg-ride">乗車時間（分）</label>
+      <input id="seg-ride" inputmode="numeric" autocomplete="off">
+      <div id="seg-transfer-box">
+        <label for="seg-transfer">降りてから次の電車に乗るまでの徒歩・乗換時間（分）</label>
+        <input id="seg-transfer" inputmode="numeric" autocomplete="off" aria-describedby="seg-transfer-help">
+        <p class="sub" id="seg-transfer-help"></p>
+      </div>
+      <p class="error" id="segment-error" role="alert"></p>
+      <div id="segment-stale" class="alert" role="group" aria-labelledby="segment-stale-title" tabindex="-1" hidden>
+        <p id="segment-stale-title"><strong>駅・路線・方面が変わります。前の内容で登録した、次の情報をどうしますか？</strong></p>
+        <ul id="segment-stale-list"></ul>
+        <div class="buttons">
+          <button type="button" id="segment-stale-clear">消す（別の駅・路線・方面に変えた）</button>
+          <button type="button" id="segment-stale-keep">残す（誤字を直しただけ）</button>
+        </div>
+      </div>
+      <div class="buttons">
+        <button type="submit" class="primary" id="segment-save">保存</button>
+        <button type="button" data-close>やめる</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="table-dialog" aria-labelledby="table-dialog-title">
+    <form id="table-form" novalidate>
+      <h2 id="table-dialog-title"></h2>
+      <ul>
+        <li><strong id="table-stop-note"></strong></li>
+        <li>平日と土休日の時刻表は、別々に貼り付けてください。</li>
+        <li>発車時刻だけを貼り付けてください（到着時刻は入れない）。</li>
+        <li>電車のない時だけの行（「4」だけの行など）は、消してかまいません。</li>
+        <li>最後の行が途中で折り返していないか、確認画面で終電の時刻を確かめてください。</li>
+      </ul>
+      <label for="table-text">時刻表（公式サイトからコピーして貼り付け）</label>
+      <textarea id="table-text" rows="8" spellcheck="false"></textarea>
+      <details>
+        <summary>書き方の説明</summary>
+        <p>下の時刻は書き方の見本で、実際の時刻ではありません。1 行ずつ、次のように読みます。</p>
+        <ul>
+          <li><strong>時のあとに分を並べる</strong>: 「5 12 25 41」「5時 12 25」「5: 12,25」<br>区切りは空白・タブ・カンマのどれでもよく、全角数字も読めます。</li>
+          <li><strong>時だけの行と分だけの行</strong>: 「5」の次の行に「12 25 41」、「6」の次の行に「05 20 40」…と、最後まで交互に並んでいれば読めます。途中で並びが変わる表や、数字が 1 行に 1 つずつの表は、まちがえて読むおそれがあるので読みません。「5時 12 25 41」のように 1 行にまとめてください。</li>
+          <li><strong>矢印・波線のある行</strong>（「05:12 → 05:30」など）と、「着」の付いた時刻は、到着時刻をまちがえて登録しないように読みません。</li>
+          <li><strong>時刻をそのまま書く</strong>: 「05:12」「5:12」「5時12分」<br>1 行に並べて書くと、すべて発車時刻として読みます。</li>
+          <li><strong>コロンの読み方</strong>: 「5:12」のようにコロンのすぐ後ろに 2 けたの数字があれば 5時12分の 1 本です。分を並べるときは「5: 12,25」のように、コロンの後ろに空白を入れてください。「5:12 25」の 25 は分かどうか決められないので、読めない部分として知らせます。</li>
+          <li><strong>種別・行き先</strong>（なくてもよい）: 「05:12 普通 架空町行」、分を並べるときは「12快速・架空町」のように分にくっつけて書きます。</li>
+          <li id="late-help"></li>
+        </ul>
+      </details>
+      <div class="buttons">
+        <button type="submit" class="primary" id="table-check">内容を確認する</button>
+        <button type="button" data-close>やめる</button>
+      </div>
+      <p class="error" id="table-error" role="alert" tabindex="-1"></p>
+      <div id="table-preview" tabindex="-1" hidden></div>
+      <div class="buttons">
+        <button type="button" class="primary" id="table-save" hidden></button>
+        <button type="button" class="danger" id="table-clear">この時刻表を消す</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" role="status"></div>
+
+  <!-- v= は train.js の中身から決まる値。train.js を変えたら、テスト（node --test train/sw.test.js）が示す値に直す -->
+  <script src="train.js?v=50e96ecd34ce5c6e"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      var Train = window.TrainCountdown;
+      var CONFIG = Train.CONFIG;
+      var LABEL = Train.DAY_TYPE_LABEL;
+
+      // localStorage は設定によっては触るだけで例外になるので、安全に取り出す
+      var storage = null;
+      try {
+        storage = window.localStorage;
+      } catch (e) {
+        storage = null;
+      }
+
+      var isWeb = /^https?:$/.test(location.protocol); // ファイルを直接開いたときは false
+      var store = Train.createStore(storage);
+      var override = Train.loadOverride(storage);
+      var cards = []; // 表示中の区間カードの、毎秒書き換える部分
+      var signatures = {}; // 中身が変わったときだけ作り直すための控え
+      var editing = {}; // 開いているダイアログの対象
+      var returnFocus = null; // ダイアログを閉じたあとにフォーカスを戻すボタン（data-focus の値）
+      var toastTimer = 0;
+
+      function $(id) {
+        return document.getElementById(id);
+      }
+
+      /** 要素を作る。文字は必ずテキストとして入れる（HTML としては解釈しない） */
+      function el(tag, className, children) {
+        var node = document.createElement(tag);
+        if (className) node.className = className;
+        [].concat(children === undefined ? [] : children).forEach(function (c) {
+          node.append(c);
+        });
+        return node;
+      }
+
+      function button(text, focusKey, onClick, className) {
+        var b = el("button", className || "", text);
+        b.type = "button";
+        b.dataset.focus = focusKey;
+        b.addEventListener("click", onClick);
+        return b;
+      }
+
+      function toast(text) {
+        clearTimeout(toastTimer);
+        $("toast").replaceChildren(el("span", "", text));
+        toastTimer = setTimeout(function () {
+          $("toast").replaceChildren();
+        }, 5000);
+      }
+
+      function activeRoute() {
+        return Train.findRoute(store.data, store.data.activeRouteId);
+      }
+
+      function segmentName(s) {
+        return s.from + " → " + s.to;
+      }
+
+      function trainName(train) {
+        return [train.type, train.dest ? train.dest + (/方面$/.test(train.dest) ? "" : "行") : ""].filter(Boolean).join(" ");
+      }
+
+      /** 登録データを変えて保存し、画面を作り直す */
+      function commit(change, message) {
+        return afterCommit(store.commit(change), message);
+      }
+
+      function afterCommit(done, message) {
+        renderAll();
+        if (done) keepStorage();
+        if (!done) toast("変更できませんでした（別のタブで消されたか、登録できる数の上限です）");
+        else if (store.status === "ok") toast(message);
+        else toast(message + "（まだ保存されていません）");
+        return done;
+      }
+
+      /** 登録内容を自動で消さないよう、ブラウザに頼む。断られても、使えなくても、そのまま動く */
+      var keepAsked = false;
+      function keepStorage() {
+        if (keepAsked || !isWeb) return;
+        keepAsked = true;
+        try {
+          navigator.storage.persist().catch(function () {});
+        } catch (e) {
+          // 対応していないブラウザ
+        }
+      }
+
+      // ---- 毎秒の表示 --------------------------------------------------------
+
+      function setText(node, text) {
+        if (node.textContent !== text) node.textContent = text;
+      }
+
+      /** key ごとに、value が前回と違うときだけ build を呼ぶ */
+      function whenChanged(key, value, build) {
+        var text = JSON.stringify(value);
+        if (signatures[key] === text) return;
+        signatures[key] = text;
+        build();
+      }
+
+      function departureText(train, now) {
+        var name = trainName(train);
+        return Train.formatMoment(train.departMs, now) + " 発" + (name ? " " + name : "");
+      }
+
+      function departureLine(train, now) {
+        var parts = [departureText(train, now)];
+        if (train.isFirst) parts.push(" ", el("span", "tag", "始発"));
+        if (train.isLast) parts.push(" ", el("span", "tag", "終電"));
+        return parts;
+      }
+
+      function missingText(missing) {
+        return Train.formatDay(missing.serviceDay) + "の" + LABEL[missing.dayType] + "の時刻表が未登録です";
+      }
+
+      function tickHeader(now) {
+        var day = Train.serviceDayOf(now);
+        var info = Train.dayTypeInfo(day, override);
+        setText($("clock"), Train.formatClock(now, true));
+        setText(
+          $("day-status"),
+          Train.formatDay(day) + "の運行日: " + LABEL[info.dayType] + "ダイヤ（" + (info.manual ? "手動" : "自動・" + info.reason) + "）"
+        );
+        var mode = info.manual ? info.dayType : "auto";
+        document.querySelectorAll("[data-day]").forEach(function (b) {
+          var pressed = String(b.dataset.day === mode);
+          if (b.getAttribute("aria-pressed") !== pressed) b.setAttribute("aria-pressed", pressed);
+        });
+        $("day-range").hidden = info.supported;
+      }
+
+      function tickCard(card, now) {
+        var result = Train.nextTrains(card.segment, now, 3, override);
+        var first = result.trains[0];
+        if (!first) setText(card.countdown, "時刻表 未登録");
+        else if (first.departMs === now) setText(card.countdown, "発車時刻です");
+        else setText(card.countdown, "あと" + Train.formatRemaining(first.departMs - now));
+        whenChanged("card:" + card.segment.id, [result, Train.serviceDayOf(now)], function () {
+          card.detail.replaceChildren();
+          if (first) card.detail.append(el("p", "", departureLine(first, now)));
+          if (result.trains.length > 1) {
+            card.detail.append(
+              el("p", "sub", "その次"),
+              el(
+                "ul",
+                "",
+                result.trains.slice(1).map(function (t) {
+                  return el("li", "", departureLine(t, now));
+                })
+              )
+            );
+          }
+          if (result.missing) card.detail.append(el("p", "error", missingText(result.missing)));
+        });
+      }
+
+      function planNode(title, plan, now) {
+        var list = el("ol");
+        plan.legs.forEach(function (leg) {
+          list.append(
+            el("li", "", [
+              el("strong", "", leg.from + " → " + leg.to),
+              el("br"),
+              el("span", "", departureLine(leg.train, now)),
+              el("br"),
+              leg.arriveMs === null ? "到着の目安: 乗車時間が未入力です" : leg.to + " 着の目安 " + Train.formatMoment(leg.arriveMs, now),
+            ])
+          );
+          if (leg.readyMs !== null) {
+            list.lastChild.append(
+              el("p", "walk", "徒歩・乗換 " + (leg.readyMs - leg.arriveMs) / 60000 + "分（" + Train.formatMoment(leg.readyMs, now) + " から次の電車に乗れます）")
+            );
+          }
+        });
+        var node = el("div", "plan", [el("h3", "", title), list]);
+        if (plan.arriveMs !== null) {
+          var last = plan.legs[plan.legs.length - 1];
+          node.append(el("p", "", el("strong", "", last.to + " 到着の目安: " + Train.formatMoment(plan.arriveMs, now))));
+        }
+        return node;
+      }
+
+      function tickPlans(now) {
+        var route = activeRoute();
+        var empty = !route || !route.segments.length;
+        var plans = empty
+          ? []
+          : [0, 1].map(function (skip) {
+              return Train.planItinerary(route, now, override, skip);
+            });
+        var problems = [];
+        var seen = {};
+        plans.forEach(function (plan) {
+          plan.problems.forEach(function (p) {
+            var key = [p.segmentId, p.kind, p.dayType].join();
+            if (!seen[key]) problems.push(p);
+            seen[key] = true;
+          });
+        });
+        whenChanged("problems", [problems, empty, !route], function () {
+          var box = $("problems");
+          box.replaceChildren();
+          if (!route) box.append(el("p", "", "ルートがありません。「ルートを追加」から作ってください。"));
+          else if (empty) box.append(el("p", "", "このルートには区間がありません。「区間を追加」から作ってください。"));
+          if (!problems.length) return;
+          box.append(el("p", "error", "最後まで案内するには、次の入力が必要です。"));
+          problems.forEach(function (p) {
+            var s = Train.findSegment(store.data, p.segmentId);
+            var what =
+              p.kind === "ride" ? "乗車時間" : p.kind === "transfer" ? "降りたあとの徒歩・乗換時間" : LABEL[p.dayType] + "の時刻表";
+            box.append(
+              el(
+                "div",
+                "buttons",
+                button("入力する: " + segmentName(s) + " の" + what, "problem:" + p.segmentId + p.kind + (p.dayType || ""), function () {
+                  if (p.kind === "timetable") openTable(p.segmentId, p.dayType);
+                  else openSegment(p.segmentId, p.kind);
+                })
+              )
+            );
+          });
+        });
+        whenChanged("plans", [plans, Train.serviceDayOf(now)], function () {
+          var box = $("plans");
+          box.replaceChildren();
+          ["次の電車に乗る場合", "1本見送った場合"].forEach(function (title, i) {
+            if (plans[i] && plans[i].legs.length) box.append(planNode(title, plans[i], now));
+          });
+        });
+      }
+
+      /** 毎回いまの時刻から計算し直す（残り秒数を減らしていく方式ではないので、裏に回ってもずれない） */
+      function tick() {
+        var now = Train.floorSecond(Date.now());
+        tickHeader(now);
+        cards.forEach(function (card) {
+          tickCard(card, now);
+        });
+        tickPlans(now);
+      }
+
+      var tickTimer = 0;
+      function loop() {
+        clearTimeout(tickTimer);
+        tick();
+        tickTimer = setTimeout(loop, 1005 - (Date.now() % 1000));
+      }
+
+      // ---- 登録データが変わったときの表示 ------------------------------------
+
+      function focusByKey(key) {
+        if (!key) return;
+        var nodes = document.querySelectorAll("[data-focus]");
+        for (var i = 0; i < nodes.length; i++) {
+          if (nodes[i].dataset.focus !== key) continue;
+          // 端まで動かして押せなくなったボタンの代わりに、隣の押せるボタンへ
+          var target = nodes[i].disabled ? nodes[i].parentNode.querySelector("button:not(:disabled)") : nodes[i];
+          if (target) target.focus();
+          return;
+        }
+        // 入力が済んで消えた「入力する」ボタンの代わりに、次の「入力する」ボタンか見出しへ
+        if (key.indexOf("problem:") === 0) ($("problems").querySelector("button") || $("plan-heading")).focus();
+      }
+
+      function moveButtons(key, index, length, onMove) {
+        return [-1, 1].map(function (delta) {
+          var b = button(delta < 0 ? "↑ 上へ" : "↓ 下へ", key + (delta < 0 ? ":up" : ":down"), function () {
+            onMove(delta);
+          });
+          b.disabled = index + delta < 0 || index + delta >= length;
+          return b;
+        });
+      }
+
+      function renderRoutes() {
+        var routes = store.data.routes;
+        $("route-select").replaceChildren.apply(
+          $("route-select"),
+          routes.map(function (r) {
+            var o = el("option", "", r.name);
+            o.value = r.id;
+            o.selected = r.id === store.data.activeRouteId;
+            return o;
+          })
+        );
+        $("route-select").disabled = !routes.length;
+        $("route-list").replaceChildren.apply(
+          $("route-list"),
+          routes.map(function (r, i) {
+            var buttons = el("div", "buttons", [
+              button("名前を変える", r.id + ":rename", function () {
+                openRoute(r.id);
+              }),
+            ]);
+            moveButtons(r.id, i, routes.length, function (delta) {
+              commit(function (d) {
+                return Train.moveRoute(d, r.id, delta);
+              }, "並べ替えました");
+            }).forEach(function (b) {
+              buttons.append(b);
+            });
+            buttons.append(
+              button("削除", r.id + ":remove", function () {
+                if (!confirm("ルート「" + r.name + "」を、区間と時刻表ごと削除します。元に戻せません。よろしいですか？")) return;
+                commit(function (d) {
+                  return Train.removeRoute(d, r.id);
+                }, "ルートを削除しました");
+                $("route-add").focus();
+              }, "danger")
+            );
+            var group = el("div", "plan", [el("strong", "", r.name), buttons]);
+            group.setAttribute("role", "group");
+            group.setAttribute("aria-label", "ルート " + r.name);
+            return group;
+          })
+        );
+      }
+
+      function minutesText(value) {
+        return value === null ? "未入力" : value + "分";
+      }
+
+      function renderSegments() {
+        var route = activeRoute();
+        var segments = route ? route.segments : [];
+        $("segment-add").disabled = !route || segments.length >= CONFIG.MAX_SEGMENTS;
+        cards = segments.map(function (s, i) {
+          var isLast = i === segments.length - 1;
+          var card = { segment: s, countdown: el("div", "countdown"), detail: el("div") };
+          card.countdown.setAttribute("role", "timer");
+          var tables = el(
+            "div",
+            "buttons",
+            Train.DAY_TYPES.map(function (dayType) {
+              var count = Train.trainsOf(s.timetable[dayType]).length;
+              return button(LABEL[dayType] + "の時刻表: " + (count ? count + "本" : "未登録"), s.id + ":" + dayType, function () {
+                openTable(s.id, dayType);
+              });
+            })
+          );
+          var buttons = el("div", "buttons", [
+            button("駅・時間を編集", s.id + ":edit", function () {
+              openSegment(s.id);
+            }),
+          ]);
+          moveButtons(s.id, i, segments.length, function (delta) {
+            commit(function (d) {
+              return Train.moveSegment(d, route.id, s.id, delta);
+            }, "並べ替えました。次の区間が変わった所の徒歩・乗換時間は、入力し直してください");
+          }).forEach(function (b) {
+            buttons.append(b);
+          });
+          buttons.append(
+            button("削除", s.id + ":remove", function () {
+              if (!confirm("区間「" + segmentName(s) + "」を、時刻表ごと削除します。元に戻せません。よろしいですか？")) return;
+              commit(function (d) {
+                return Train.removeSegment(d, route.id, s.id);
+              }, "区間を削除しました");
+              $("segment-add").focus();
+            }, "danger")
+          );
+          card.node = el("div", "segment", [
+            el("h3", "", segmentName(s)),
+            el("p", "sub", [s.line, s.direction].filter(Boolean).join("・")),
+            card.countdown,
+            card.detail,
+            el(
+              "p",
+              "sub",
+              "乗車 " + minutesText(s.rideMinutes) + (isLast ? "" : " ／ 次の区間までの徒歩・乗換 " + minutesText(s.transferMinutes))
+            ),
+            tables,
+            buttons,
+          ]);
+          card.node.setAttribute("role", "group");
+          card.node.setAttribute("aria-label", "区間 " + segmentName(s));
+          return card;
+        });
+        $("segments").replaceChildren.apply(
+          $("segments"),
+          cards.map(function (c) {
+            return c.node;
+          })
+        );
+      }
+
+      function renderStorageAlert() {
+        whenChanged("storage", [store.status, store.error, store.dirty], function () {
+          var box = $("storage-alert");
+          box.replaceChildren();
+          box.hidden = store.status === "ok";
+          if (store.status === "unsaved") {
+            box.append(
+              el("p", "", el("strong", "", "このブラウザに保存できません。")),
+              el("p", "", "このまま使えますが、画面を閉じると登録内容が消えます。下の「ファイルに書き出す」で控えを取ってください。")
+            );
+          }
+          if (store.status === "conflict") {
+            box.append(
+              el("p", "", el("strong", "", "別のタブで登録内容が保存されました。この画面の変更は保存されていません。")),
+              el("p", "", "どちらも消さないように、この画面の内容はそのまま残し、保存を止めています。必要なら「ファイルに書き出す」で控えを取ってから、保存されている内容を読み込んでください。"),
+              el("div", "buttons", [
+                button("保存されている内容を読み込む（この画面の未保存の変更は消えます）", "conflict-take", function () {
+                  if (!confirm("この画面の、保存されていない変更を捨てて、保存されている内容を読み込みます。よろしいですか？")) return;
+                  var ok = store.takeStored();
+                  renderAll();
+                  if (ok) toast("保存されている内容を読み込みました");
+                  else if (store.status === "broken") toast("保存されている内容が壊れていて、読み込めませんでした。この画面の内容は残しています");
+                  else if (store.status === "ok") toast("保存されている内容は消えていたので、この画面の内容を保存しました");
+                  else toast("読み込めませんでした。この画面の内容は残しています（まだ保存されていません）");
+                }),
+              ])
+            );
+          }
+          if (store.status === "broken") {
+            box.append(
+              el("p", "", el("strong", "", "保存されていたデータを読めませんでした。")),
+              el("p", "", "理由: " + store.error),
+              el("p", "", "元のデータは消さずに残しています。" + (store.dirty ? "この画面の内容も残していますが、保存はされていません。" : "いまは最初の状態を表示していて、変更は保存されません。")),
+              el("div", "buttons", [
+                button("読めなかったデータをファイルに保存", "broken-export", function () {
+                  download(store.raw, "train-countdown-broken.txt");
+                }),
+                button("元のデータを別の名前で残して、保存を始める", "broken-start", startSaving),
+              ])
+            );
+          }
+        });
+      }
+
+      function startSaving() {
+        if (!confirm("読めなかったデータはこのブラウザの中に別の名前で残し、いま画面にある内容の保存を始めます。よろしいですか？")) return;
+        var before = store.raw;
+        var ok = store.startSaving(Date.now());
+        renderAll();
+        if (ok) toast("保存を始めました");
+        else if (store.raw !== before || store.status === "conflict") toast("別のタブで保存された内容があったので、上書きせずに中止しました");
+        else toast("元のデータの控えを残せなかったので、保存を始めませんでした");
+      }
+
+      function renderAll() {
+        var active = document.activeElement;
+        var key = returnFocus || (active && active.dataset ? active.dataset.focus : null);
+        returnFocus = null;
+        signatures = { storage: signatures.storage };
+        renderStorageAlert();
+        // 保存されていたデータが読めないときは「まだ何も登録されていません」と言わない
+        $("welcome").hidden = store.data.routes.length > 0 || store.status === "broken";
+        renderRoutes();
+        renderSegments();
+        tick();
+        focusByKey(key);
+      }
+
+      // ---- ダイアログ --------------------------------------------------------
+
+      function openDialog(dialog) {
+        var active = document.activeElement;
+        returnFocus = null;
+        dialog.dataset.opener = (active && active.dataset && active.dataset.focus) || "";
+        dialog.showModal();
+      }
+
+      /** 閉じる。直後に renderAll が呼ばれたら、開いたボタンの位置にフォーカスを戻す */
+      function closeDialog(dialog) {
+        returnFocus = dialog.dataset.opener || null;
+        dialog.close();
+      }
+
+      document.querySelectorAll("[data-close]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var dialog = b.closest("dialog");
+          if (dialog === $("table-dialog") && !mayDiscardTable()) return;
+          closeDialog(dialog);
+          focusByKey(returnFocus);
+          returnFocus = null;
+        });
+      });
+
+      function openRoute(routeId) {
+        var route = routeId ? Train.findRoute(store.data, routeId) : null;
+        editing.route = route ? route.id : null;
+        $("route-dialog-title").textContent = route ? "ルートの名前を変える" : "ルートを追加";
+        $("route-name").value = route ? route.name : "";
+        $("route-error").textContent = "";
+        openDialog($("route-dialog"));
+      }
+
+      $("route-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var name = $("route-name").value.trim();
+        if (!name || name.length > CONFIG.MAX_NAME) {
+          $("route-error").textContent = "名前を 1〜" + CONFIG.MAX_NAME + " 文字で入力してください";
+          return;
+        }
+        var id = editing.route;
+        var isFirst = !store.data.routes.length;
+        closeDialog($("route-dialog"));
+        if (isFirst) returnFocus = "segment-add"; // 続けて区間を追加できるように
+        commit(function (d) {
+          return id ? Train.renameRoute(d, id, name) : Train.addRoute(d, name);
+        }, id ? "名前を変えました" : "ルートを追加しました。続けて区間を追加してください");
+      });
+
+      var SEGMENT_TEXTS = [
+        ["from", "seg-from", "乗る駅", true],
+        ["to", "seg-to", "降りる駅", true],
+        ["line", "seg-line", "路線", false],
+        ["direction", "seg-direction", "方面", false],
+      ];
+
+      var SEGMENT_INPUTS = ["seg-from", "seg-to", "seg-line", "seg-direction", "seg-ride", "seg-transfer"];
+
+      function hideStale() {
+        editing.staleShown = null;
+        $("segment-stale").hidden = true;
+        $("segment-save").hidden = false;
+      }
+      $("segment-form").addEventListener("input", hideStale);
+
+      function staleText(x) {
+        var s = Train.findSegment(store.data, x.segmentId);
+        var what =
+          x.key === "rideMinutes"
+            ? "乗車時間（" + s.rideMinutes + "分）"
+            : x.key === "transferMinutes"
+              ? "降りたあとの徒歩・乗換時間（" + s.transferMinutes + "分）"
+              : LABEL[x.key] + "の時刻表（" + Train.trainsOf(s.timetable[x.key]).length + "本）";
+        return segmentName(s) + " の" + what;
+      }
+
+      /** segmentId がなければ、表示中のルートに追加する */
+      function openSegment(segmentId, focusField) {
+        var route = activeRoute();
+        var segment = segmentId ? Train.findSegment(store.data, segmentId) : null;
+        var index = segment ? route.segments.indexOf(segment) : -1;
+        var next = segment ? route.segments[index + 1] : null;
+        editing.segment = segment ? segment.id : null;
+        editing.routeOfSegment = route.id;
+        editing.hasNext = !!next;
+        $("segment-dialog-title").textContent = segment ? "区間を編集" : "区間を追加";
+        SEGMENT_TEXTS.forEach(function (f) {
+          $(f[1]).value = segment ? segment[f[0]] : "";
+        });
+        $("seg-ride").value = segment && segment.rideMinutes !== null ? segment.rideMinutes : "";
+        $("seg-transfer").value = segment && segment.transferMinutes !== null ? segment.transferMinutes : "";
+        $("seg-transfer-box").hidden = !next;
+        $("seg-transfer-help").textContent = next
+          ? segment.to + " に着いてから、" + next.from + " で「" + segmentName(next) + "」の電車に乗れるまでの時間です。余裕を含めて入れてください。"
+          : "";
+        $("segment-error").textContent = "";
+        hideStale();
+        editing.values = {}; // 開いたときの値。保存では、ここから変えた項目だけを渡す
+        SEGMENT_INPUTS.forEach(function (id) {
+          editing.values[id] = $(id).value;
+        });
+        openDialog($("segment-dialog"));
+        if (focusField) $(focusField === "ride" ? "seg-ride" : "seg-transfer").focus();
+      }
+
+      $("segment-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        submitSegment(null);
+      });
+      $("segment-stale-keep").addEventListener("click", function () {
+        submitSegment("keep");
+      });
+      $("segment-stale-clear").addEventListener("click", function () {
+        submitSegment("clear");
+      });
+
+      /** answer: 前の駅などの情報を "keep"（残す）/ "clear"（消す）/ null（まだ聞いていない） */
+      function submitSegment(answer) {
+        $("segment-error").textContent = "";
+        function fail(id, message) {
+          $("segment-error").textContent = message;
+          $(id).focus();
+        }
+        var fields = {};
+        for (var i = 0; i < SEGMENT_TEXTS.length; i++) {
+          var f = SEGMENT_TEXTS[i];
+          var value = $(f[1]).value.trim();
+          if ((f[3] && !value) || value.length > CONFIG.MAX_NAME) {
+            return fail(f[1], f[2] + "を" + (f[3] ? " 1〜" : " ") + CONFIG.MAX_NAME + " 文字" + (f[3] ? "" : "まで") + "で入力してください");
+          }
+          fields[f[0]] = value;
+        }
+        var ride = Train.parseMinutesInput($("seg-ride").value, 1, CONFIG.MAX_RIDE);
+        if (!ride.ok) return fail("seg-ride", "乗車時間は 1〜" + CONFIG.MAX_RIDE + " の整数で入力してください（空なら未入力）");
+        fields.rideMinutes = ride.value;
+        var id = editing.segment;
+        if (editing.hasNext) {
+          var transfer = Train.parseMinutesInput($("seg-transfer").value, 0, CONFIG.MAX_TRANSFER);
+          if (!transfer.ok) return fail("seg-transfer", "徒歩・乗換時間は 0〜" + CONFIG.MAX_TRANSFER + " の整数で入力してください（空なら未入力）");
+          fields.transferMinutes = transfer.value;
+        } else if (!id) fields.transferMinutes = null;
+        var routeId = editing.routeOfSegment;
+        if (id) {
+          // 変えていない項目は渡さない（別のタブで変えた項目を、古い値で上書きしないため）
+          SEGMENT_TEXTS.concat([
+            ["rideMinutes", "seg-ride"],
+            ["transferMinutes", "seg-transfer"],
+          ]).forEach(function (f) {
+            if ($(f[1]).value === editing.values[f[1]]) delete fields[f[0]];
+          });
+          if (store.sync()) renderAll();
+          var stale = Train.staleAfterEdit(store.data, id, fields) || [];
+          var shown = JSON.stringify(stale.map(staleText));
+          // まだ聞いていない、または聞いたあとに別のタブで対象が変わったら、対象を示して選んでもらう
+          if (stale.length && (!answer || shown !== editing.staleShown)) {
+            $("segment-stale-list").replaceChildren.apply(
+              $("segment-stale-list"),
+              stale.map(function (x) {
+                return el("li", "", staleText(x));
+              })
+            );
+            editing.staleShown = shown;
+            $("segment-stale").hidden = false;
+            $("segment-save").hidden = true;
+            $("segment-stale").focus();
+            return;
+          }
+        }
+        closeDialog($("segment-dialog"));
+        commit(function (d) {
+          return id ? Train.updateSegment(d, id, fields, answer === "keep") : Train.addSegment(d, routeId, fields);
+        }, id ? "区間を保存しました" : "区間を追加しました");
+      }
+
+      function openTable(segmentId, dayType) {
+        var segment = Train.findSegment(store.data, segmentId);
+        editing.table = { segmentId: segmentId, dayType: dayType, segment: segment, original: segment.timetable[dayType] };
+        $("table-dialog-title").textContent = segmentName(segment) + " の" + LABEL[dayType] + "の時刻表";
+        $("table-stop-note").textContent = "「" + segment.to + "」に止まる電車だけを登録してください（通過する電車・手前止まりの電車は除く）。";
+        $("table-text").value = segment.timetable[dayType];
+        $("table-clear").hidden = !segment.timetable[dayType];
+        hidePreview();
+        openDialog($("table-dialog"));
+        $("table-text").focus();
+      }
+
+      /** 確認した内容と登録する内容が食い違わないように、文字を変えたら確認からやり直す */
+      function hidePreview() {
+        editing.checked = null;
+        $("table-error").textContent = "";
+        $("table-preview").hidden = true;
+        $("table-save").hidden = true;
+      }
+      $("table-text").addEventListener("input", hidePreview);
+
+      function issueList(title, issues, className) {
+        return el("div", "", [
+          el("p", className, title),
+          el(
+            "ul",
+            "",
+            issues.map(function (x) {
+              return el("li", "", x.line + " 行目「" + (x.text.length > 60 ? x.text.slice(0, 60) + "…" : x.text) + "」: " + x.message);
+            })
+          ),
+        ]);
+      }
+
+      $("table-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        hidePreview();
+        var text = $("table-text").value;
+        var parsed = Train.parseTimetable(text);
+        var summary = Train.summarizeTrains(parsed.trains);
+        var errors = parsed.issues.filter(function (x) {
+          return x.level === "error";
+        });
+        var warnings = parsed.issues.filter(function (x) {
+          return x.level === "warn" && !x.confirm;
+        });
+        var doubts = parsed.issues.filter(function (x) {
+          return x.confirm;
+        });
+        if (!summary.count) $("table-error").textContent = text.trim() ? "読める時刻がありませんでした。「5時 12 25」のように、時と分を 1 行にまとめて貼り直してください。" : "時刻表を貼り付けてください。";
+        if (!summary.count && !errors.length) return;
+        var box = $("table-preview");
+        box.replaceChildren();
+        $("table-save").disabled = false;
+        if (summary.count && Train.needsConfirmation(parsed.issues)) {
+          var check = el("input");
+          check.type = "checkbox";
+          check.id = "table-doubt";
+          check.addEventListener("change", function () {
+            $("table-save").disabled = !check.checked;
+          });
+          $("table-save").disabled = true;
+          box.append(
+            el("div", "alert", [
+              doubts.length
+                ? issueList("まちがった時刻で読んでいるかもしれない所が " + doubts.length + " か所あります", doubts, "error")
+                : el("p", "error", "読めなかった部分があります。その前後の行を、まちがった時刻で読んでいるかもしれません"),
+              el("label", "check", [check, "下の一覧を公式の時刻表と見比べて、正しいことを確かめました（チェックすると登録できます）"]),
+            ])
+          );
+        }
+        if (errors.length) box.append(issueList("読めなかった部分が " + errors.length + " か所あります（登録されません）", errors, "error"));
+        if (warnings.length) box.append(issueList("確認してください（" + warnings.length + " か所）", warnings, "error"));
+        if (summary.count) {
+          var body = el("tbody");
+          summary.hours.forEach(function (h) {
+            var head = el("th", "", h.hour + "時" + (h.hour >= 24 ? "（翌" + (h.hour - 24) + "時）" : ""));
+            head.scope = "row";
+            body.append(
+              el("tr", "", [
+                head,
+                el(
+                  "td",
+                  "",
+                  h.trains.flatMap(function (t) {
+                    var name = trainName(t);
+                    // 間の空白は、読み上げやコピーで分がつながらないようにするため
+                    return [el("span", "minute", Train.formatServiceTime(t.minutes).slice(-2) + (name ? "（" + name + "）" : "")), " "];
+                  })
+                ),
+              ])
+            );
+          });
+          box.append(
+            el(
+              "p",
+              "",
+              el(
+                "strong",
+                "",
+                summary.count + " 本 ／ 始発 " + Train.formatServiceTime(summary.first) + " ／ 終電 " + Train.formatServiceTime(summary.last)
+              )
+            ),
+            el("p", "sub", "公式の時刻表と、本数・始発・終電が合っているか確かめてください。最後の行が途中で折り返していると、終電の時刻がまちがうことがあります。"),
+            el("table", "hours", body)
+          );
+          editing.checked = text;
+          $("table-save").textContent = errors.length ? "読めなかった部分を除いて登録する" : "この内容で登録する";
+          $("table-save").hidden = false;
+        }
+        box.hidden = false;
+        box.focus();
+      });
+
+      function saveTable(text, message) {
+        var t = editing.table;
+        var done = store.commit(function (d) {
+          return Train.setTimetable(d, t.segmentId, t.dayType, text, t.segment);
+        });
+        if (!done) {
+          renderAll();
+          hidePreview();
+          $("table-error").textContent =
+            "登録していません。この画面を開いたあとに、別のタブで「" + segmentName(t.segment) +
+            "」の駅・路線・方面が変わったか、区間が消されました。貼り付けた文字は残してあります。必要ならコピーしてから「やめる」で閉じ、区間を確かめて開き直してください。";
+          $("table-error").focus();
+          return;
+        }
+        closeDialog($("table-dialog"));
+        afterCommit(true, message);
+      }
+
+      $("table-save").addEventListener("click", function () {
+        if (editing.checked !== null) saveTable(editing.checked, "時刻表を登録しました");
+      });
+      $("table-clear").addEventListener("click", function () {
+        if (confirm("この時刻表を消して未登録に戻します。元に戻せません。よろしいですか？")) saveTable("", "時刻表を消しました");
+      });
+      /** 貼り付けた未登録の内容が、黙って消えないようにする（「やめる」と Esc で使う） */
+      function mayDiscardTable() {
+        return $("table-text").value === editing.table.original || confirm("まだ登録していない内容があります。閉じてよろしいですか？");
+      }
+      $("table-dialog").addEventListener("cancel", function (e) {
+        if (!mayDiscardTable()) e.preventDefault();
+      });
+
+      // ---- 書き出し・読み込み ------------------------------------------------
+
+      function download(text, name) {
+        var url = URL.createObjectURL(new Blob([text], { type: "application/octet-stream" }));
+        var a = el("a");
+        a.href = url;
+        a.download = name;
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(function () {
+          URL.revokeObjectURL(url);
+        }, 60000);
+      }
+
+      $("export").addEventListener("click", function () {
+        var today = Train.dayKey(Train.serviceDayOf(Date.now())).replace(/-/g, "");
+        download(Train.serializeData(store.data), "train-countdown-" + today + ".json");
+      });
+      function chooseFile() {
+        $("import-error").textContent = "";
+        $("import-file").click();
+      }
+      $("import").addEventListener("click", chooseFile);
+      $("welcome-import").addEventListener("click", chooseFile);
+      $("import-file").addEventListener("change", function () {
+        var input = $("import-file");
+        var file = input.files[0];
+        if (!file) return;
+        function fail(message) {
+          $("import-error").textContent = "読み込めませんでした。いまの登録内容はそのままです。理由: " + message;
+          $("data-box").open = true; // 「はじめに」から読み込んだときも、理由が見えるように
+          $("import-error").scrollIntoView({ block: "center" });
+        }
+        // 文字数の上限（日本語は 1 文字 3 バイト）を超える大きさなら、読む前に断る
+        if (file.size > CONFIG.MAX_IMPORT_CHARS * 3) {
+          input.value = "";
+          fail("ファイルが大きすぎます");
+          return;
+        }
+        file.text().then(
+          function (text) {
+            input.value = "";
+            var parsed = Train.parseData(text);
+            if (!parsed.data) return fail(parsed.error);
+            var s = Train.summarizeData(parsed.data);
+            var message =
+              ($("welcome").hidden ? "いまのルートと時刻表をすべて、ファイルの内容に置き換えます。元に戻せません。" : "ファイルの内容を読み込みます。") + "\n\n" +
+              "ルート " + s.routes + " 件・区間 " + s.segments + " 件・時刻表 " + s.timetables + " 件\n" +
+              s.names.slice(0, 5).join("\n") + (s.names.length > 5 ? "\nほか" : "") +
+              "\n\nよろしいですか？";
+            if (!confirm(message)) return;
+            commit(function () {
+              return parsed.data;
+            }, "読み込みました");
+          },
+          function () {
+            input.value = "";
+            fail("ファイルを開けませんでした");
+          }
+        );
+      });
+
+      // ---- そのほかの操作 ----------------------------------------------------
+
+      document.querySelectorAll("[data-day]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          override = Train.makeOverride(b.dataset.day, Date.now());
+          if (!Train.saveOverride(storage, override)) toast("切り替えました（保存できないので、開き直すと自動に戻ります）");
+          tick();
+        });
+      });
+      $("route-select").addEventListener("change", function () {
+        var id = $("route-select").value;
+        commit(function (d) {
+          return Train.selectRoute(d, id);
+        }, "ルートを切り替えました");
+      });
+      $("route-add").addEventListener("click", function () {
+        openRoute(null);
+      });
+      $("welcome-add").addEventListener("click", function () {
+        openRoute(null);
+      });
+      $("segment-add").addEventListener("click", function () {
+        openSegment(null);
+      });
+
+      // 別のタブで変わったら取り込む
+      window.addEventListener("storage", function (e) {
+        if (e.key === CONFIG.OVERRIDE_KEY || e.key === null) override = Train.loadOverride(storage);
+        if (store.sync()) renderAll();
+        else tick();
+      });
+      // 裏から戻った瞬間に正しい表示にする
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) loop();
+      });
+      window.addEventListener("pageshow", loop);
+
+      // ---- 説明文（数値は train.js の定数から作る） ---------------------------
+
+      var START = CONFIG.SERVICE_DAY_START_HOUR;
+      $("day-help").textContent =
+        "自動では、土日・祝日・振替休日・国民の休日を土休日にします。手動の切り替えは今日の運行日だけ有効で、次の運行日（朝 " +
+        START + " 時）に自動へ戻ります。深夜 0〜" + (START - 1) +
+        " 時台は前の日のダイヤです。年末年始・お盆などの特別ダイヤは自動では分からないので、公式の案内を見て手動で切り替えてください。祝日は現在の法律をもとに " +
+        CONFIG.HOLIDAY_FIRST_YEAR + "〜" + CONFIG.HOLIDAY_LAST_YEAR + " 年を計算します。";
+      $("day-range").textContent =
+        "この年の祝日は計算できません（対応は " + CONFIG.HOLIDAY_FIRST_YEAR + "〜" + CONFIG.HOLIDAY_LAST_YEAR + " 年）。祝日は手動で切り替えてください。";
+      $("late-help").textContent =
+        "深夜 0〜" + (START - 1) + " 時台は、前の日の運行の続きとして読みます。「24:05」「25時」のような書き方も使えます（" + (START + 23) + " 時台まで）。";
+
+      renderAll();
+      loop();
+
+      // 圏外でも開けるように、アプリのファイルを保存する（sw.js）。使えないブラウザでも、そのほかは動く
+      if (isWeb && "serviceWorker" in navigator) {
+        navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(function () {});
+      }
+    })();
+  </script>
+</body>
+</html>
